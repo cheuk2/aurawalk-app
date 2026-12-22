@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AuraWalk — UI + Audio PoC</title>
+  <style>
+    :root {
+      --outer-bg: #e9ebee;
+      --frame-border: rgba(28, 29, 31, 0.16);
+      --btn-bg: #000000;
+      --btn-fg: #ffffff;
+    }
+
+    body.is-walking {
+      --outer-bg: #0c0d0e;
+      --frame-border: rgba(255, 255, 255, 0.16);
+      --btn-bg: #ffffff;
+      --btn-fg: #000000;
+    }
+ 
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      background: var(--outer-bg);
+      font-family: "Chalkboard SE", "Comic Sans MS", system-ui, sans-serif;
+      color-scheme: light;
+      transition: background-color 220ms ease;
+    }
+
+    .phone {
+      position: relative;
+      overflow: hidden;
+      width: min(100vw, 390px);
+      height: min(100dvh, 844px);
+      padding: 28px 24px 36px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      background: #ffffff;
+      border: 1px solid var(--frame-border);
+      border-radius: 36px;
+      transition: border-color 220ms ease;
+    }
+
+    body.is-walking .phone {
+      background: #000000;
+    }
+
+    @media (max-width: 480px) {
+      .phone {
+        width: 100vw;
+        height: 100dvh;
+        border: 0;
+        border-radius: 0;
+      }
+    }
+
+    .bg-img {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    /* 圍繞公仔閃爍的音樂符號層 */
+    .music-notes {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 400ms ease;
+    }
+
+    body.is-walking .music-notes {
+      opacity: 1;
+    }
+
+    .note { #q
+      position: absolute;
+      color: #ffffff;
+      font-family: system-ui, -apple-system, sans-serif;
+      line-height: 1;
+      opacity: 0;
+      user-select: none;
+      text-shadow: 0 0 10px rgba(255, 255, 255, 0.35);
+      animation-name: noteTwinkle;
+      animation-timing-function: ease-in-out;
+      animation-iteration-count: infinite;
+      animation-play-state: paused;
+    }
+
+    body.is-walking .note {
+      animation-play-state: running;
+    }
+
+    /* 6 個音符的位置、大小與錯開的閃爍時間 */
+    .note:nth-child(1) {
+      top: 29%;
+      left: 22%;
+      font-size: 24px;
+      animation-duration: 2.8s;
+      animation-delay: 0s;
+    }
+
+    .note:nth-child(2) {
+      top: 24%;
+      right: 25%;
+      font-size: 20px;
+      animation-duration: 3.4s;
+      animation-delay: 0.7s;
+    }
+
+    .note:nth-child(3) {
+      top: 41%;
+      left: 14%;
+      font-size: 28px;
+      animation-duration: 3.1s;
+      animation-delay: 1.4s;
+    }
+
+    .note:nth-child(4) {
+      top: 43%;
+      right: 15%;
+      font-size: 26px;
+      animation-duration: 2.6s;
+      animation-delay: 0.3s;
+    }
+
+    .note:nth-child(5) {
+      top: 56%;
+      left: 21%;
+      font-size: 18px;
+      animation-duration: 3.6s;
+      animation-delay: 1.9s;
+    }
+
+    .note:nth-child(6) {
+      top: 58%;
+      right: 22%;
+      font-size: 22px;
+      animation-duration: 2.9s;
+      animation-delay: 1.1s;
+    }
+
+    @keyframes noteTwinkle {
+      0%, 100% {
+        opacity: 0;
+        transform: translateY(8px) scale(0.85) rotate(-8deg);
+      }
+      45% {
+        opacity: 0.9;
+        transform: translateY(-6px) scale(1.08) rotate(6deg);
+      }
+      75% {
+        opacity: 0.35;
+        transform: translateY(-10px) scale(0.95) rotate(-2deg);
+      }
+    }
+
+    .dock {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    .action-btn {
+      position: relative;
+      display: inline-grid;
+      place-items: center;
+      width: min(100%, 296px);
+      height: 86px;
+      padding: 0 36px;
+      border: 0;
+      background: transparent;
+      color: var(--btn-bg);
+      font-family: inherit;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 140ms ease, color 220ms ease;
+    }
+
+    .action-btn svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .action-btn__label {
+      position: relative;
+      color: var(--btn-fg);
+      transform: translateY(-1px);
+      transition: color 220ms ease;
+    }
+
+    .action-btn:active {
+      transform: scale(0.96);
+    }
+
+    .action-btn:focus-visible {
+      outline: 2px solid var(--btn-fg);
+      outline-offset: 6px;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <main class="phone" aria-label="AuraWalk mobile preview">
+    <img id="bgImg" class="bg-img" src="assets/idle.png" alt="" aria-hidden="true" />
+
+    <!-- 黑色 Walking 畫面時圍繞公仔閃爍的音樂符號 -->
+    <div class="music-notes" aria-hidden="true">
+      <span class="note">♪</span>
+      <span class="note">♫</span>
+      <span class="note">♩</span>
+      <span class="note">♪</span>
+      <span class="note">♫</span>
+      <span class="note">♪</span>
+    </div>
+
+    <footer class="dock">
+      <button id="actionBtn" class="action-btn" type="button" aria-pressed="false">
+        <svg viewBox="0 0 260 86" preserveAspectRatio="none" aria-hidden="true">
+          <path
+            d="M 14,47
+               C 12,18 36,10 128,8
+               C 224,6 248,17 246,45
+               C 245,73 222,80 132,79
+               C 38,79 16,72 14,47 Z"
+            fill="currentColor"
+          />
+        </svg>
+        <span class="action-btn__label">Start</span>
+      </button>
+    </footer>
+  </main>
+
+  <!-- 載入獨立的 Web Audio API 模組 -->
+  <script src="audio.js"></script>
+
+  <!-- UI 狀態控制 -->
+  <script>
+    const ASSETS = {
+      idle: "assets/idle.png",
+      walk: ["assets/walk-a.png", "assets/walk-b.png"],
+    };
+
+    [ASSETS.idle, ...ASSETS.walk].forEach((src) => {
+      const img = new Image();
+      img.src = src;
+    });
+
+    const btn = document.getElementById("actionBtn");
+    const label = btn.querySelector(".action-btn__label");
+    const bgImg = document.getElementById("bgImg");
+
+    let isWalking = false;
+    let timerId = null;
+    let frameIndex = 0;
+
+    function startLoop() {
+      stopLoop(false);
+      frameIndex = 0;
+      bgImg.src = ASSETS.walk[0];
+      AuraAudio.triggerStep();
+
+      timerId = setInterval(() => {
+        frameIndex = (frameIndex + 1) % ASSETS.walk.length;
+        bgImg.src = ASSETS.walk[frameIndex];
+        AuraAudio.triggerStep();
+      }, 500);
+    }
+
+    function stopLoop(resetToIdle = true) {
+      if (timerId !== null) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+      if (resetToIdle) {
+        bgImg.src = ASSETS.idle;
+      }
+    }
+
+    btn.addEventListener("click", () => {
+      isWalking = !isWalking;
+      document.body.classList.toggle("is-walking", isWalking);
+      btn.setAttribute("aria-pressed", String(isWalking));
+      label.textContent = isWalking ? "Stop" : "Start";
+
+      if (isWalking) {
+        AuraAudio.start();
+        startLoop();
+      } else {
+        stopLoop(true);
+        AuraAudio.stop();
+      }
+    });
+  </script>
+</body>
+</html>
